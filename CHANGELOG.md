@@ -1,5 +1,14 @@
 # Changelog
 
+## 🚀 Version 2.3.1 (December 2026)
+
+### 🐛 Bug Fixes
+- **A host's malware scanner could flag `src/SiteToolsClient.php`**: this was a false positive. The code that talks to SiteGround's cache socket was rewritten so it no longer hides PHP errors: a failed connection or an unreadable reply is now written to the plugin's log. Purging works as before ([#4](https://github.com/cybersalt/cs-siteground-cache-for-joomla/issues/4)).
+- **Command-line installs reported a failure**: installing or updating with `cli/joomla.php extension:install` said "Unable to install extension" although the install had worked. It now reports success.
+
+### 🔧 Improvements
+- **The log viewer no longer hides PHP errors** when it reads the log.
+
 ## 🚀 Version 2.3.0 (November 2026)
 
 ### 🔒 Security

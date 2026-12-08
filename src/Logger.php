@@ -250,7 +250,7 @@ class Logger
         $entries = [];
 
         foreach ($lines as $line) {
-            $decoded = @json_decode($line, true);
+            $decoded = json_decode($line, true);
             if (!\is_array($decoded)) {
                 continue;
             }
@@ -312,7 +312,7 @@ class Logger
         $requestIds = [];
 
         foreach ($lines as $line) {
-            $decoded = @json_decode($line, true);
+            $decoded = json_decode($line, true);
             if (!\is_array($decoded)) {
                 continue;
             }

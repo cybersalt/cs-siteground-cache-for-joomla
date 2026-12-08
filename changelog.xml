@@ -19,6 +19,20 @@
         <element>sgcache</element>
         <type>plugin</type>
         <folder>system</folder>
+        <version>2.3.1</version>
+        <fix>
+            <item>A host's malware scanner could flag src/SiteToolsClient.php as suspicious (a false positive). The code that talks to SiteGround's cache socket was rewritten so it no longer hides PHP errors: a failed connection or an unreadable reply is now written to the plugin's log. Purging works as before (issue #4).</item>
+            <item>Installing or updating from the command line (cli/joomla.php extension:install) reported "Unable to install extension" although the install had worked. It now reports success.</item>
+        </fix>
+        <change>
+            <item>The log viewer no longer hides PHP errors when it reads the log.</item>
+        </change>
+    </changelog>
+
+    <changelog>
+        <element>sgcache</element>
+        <type>plugin</type>
+        <folder>system</folder>
         <version>2.3.0</version>
         <security>
             <item>Security hardening of cached pages: nothing tied to an individual visitor, including form security tokens, is shared with other visitors.</item>

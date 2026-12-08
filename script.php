@@ -344,6 +344,12 @@ return new class () implements InstallerScriptInterface {
 
     private function renderInstallCard(string $type): void
     {
+        // The card is HTML for the admin installer page; under the CLI it has
+        // nowhere to go, and Uri::root() throws there without a web request.
+        if (\PHP_SAPI === 'cli') {
+            return;
+        }
+
         // Per Joomla-Brain JOOMLA-EXTENSION-WISHLIST.md §"Post-Install Card With Next Steps":
         // logo + title in header, description paragraph, action buttons in Cybersalt orange,
         // footer with vendor + support link, light/dark CSS variables on the header surface.

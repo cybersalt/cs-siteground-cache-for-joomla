@@ -2,6 +2,21 @@
     <h1>Changelog - SiteGround Cache Plugin for Joomla</h1>
 
     <div class="version">
+        <h2>🚀 Version 2.3.1 <span class="version-badge">December 2026</span></h2>
+
+        <h3>🐛 Bug Fixes</h3>
+        <ul>
+            <li><strong>A host's malware scanner could flag <code>src/SiteToolsClient.php</code></strong>: this was a false positive. The code that talks to SiteGround's cache socket was rewritten so it no longer hides PHP errors: a failed connection or an unreadable reply is now written to the plugin's log. Purging works as before (<a href="https://github.com/cybersalt/cs-siteground-cache-for-joomla/issues/4">#4</a>).</li>
+            <li><strong>Command-line installs reported a failure</strong>: installing or updating with <code>cli/joomla.php extension:install</code> said "Unable to install extension" although the install had worked. It now reports success.</li>
+        </ul>
+
+        <h3>🔧 Improvements</h3>
+        <ul>
+            <li><strong>The log viewer no longer hides PHP errors</strong> when it reads the log.</li>
+        </ul>
+    </div>
+
+    <div class="version">
         <h2>🚀 Version 2.3.0 <span class="version-badge">November 2026</span></h2>
 
         <h3>🔒 Security</h3>

@@ -50,7 +50,7 @@ class SiteToolsClient
             return false;
         }
 
-        $fp = @stream_socket_client('unix://' . self::SOCKET_PATH, $errno, $errstr, 3);
+        $fp = self::connect(3);
         if ($fp === false) {
             return false;
         }
@@ -58,6 +58,46 @@ class SiteToolsClient
         fclose($fp);
 
         return true;
+    }
+
+    /**
+     * Open a connection to the caching daemon's socket. A failure is logged
+     * (with PHP's warning, if any) instead of being shown on the page.
+     *
+     * @param int $timeout  Connect timeout in seconds.
+     *
+     * @return resource|false
+     */
+    private static function connect(int $timeout)
+    {
+        $errno   = 0;
+        $errstr  = '';
+        $warning = '';
+
+        set_error_handler(static function (int $severity, string $message) use (&$warning): bool {
+            $warning = $message;
+
+            return true;
+        });
+
+        try {
+            $fp = stream_socket_client('unix://' . self::SOCKET_PATH, $errno, $errstr, $timeout);
+        } finally {
+            restore_error_handler();
+        }
+
+        if ($fp === false) {
+            Logger::error('socket_connect_failed', [
+                'path'    => self::SOCKET_PATH,
+                'errno'   => $errno,
+                'errstr'  => $errstr,
+                'warning' => $warning,
+            ]);
+
+            return false;
+        }
+
+        return $fp;
     }
 
     /**
@@ -147,19 +187,9 @@ class SiteToolsClient
 
         Logger::debug('socket_connect', ['path' => self::SOCKET_PATH]);
 
-        $fp = @stream_socket_client(
-            'unix://' . self::SOCKET_PATH,
-            $errno,
-            $errstr,
-            5
-        );
+        $fp = self::connect(5);
 
         if ($fp === false) {
-            Logger::error('socket_connect_failed', [
-                'path'   => self::SOCKET_PATH,
-                'errno'  => $errno,
-                'errstr' => $errstr,
-            ]);
             return false;
         }
 
@@ -185,7 +215,15 @@ class SiteToolsClient
 
         Logger::debug('socket_response', ['response' => $response]);
 
-        $decoded = @json_decode($response, true);
+        try {
+            $decoded = json_decode($response, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            Logger::error('socket_invalid_json', [
+                'response' => $response,
+                'error'    => $e->getMessage(),
+            ]);
+            return false;
+        }
 
         if (!\is_array($decoded)) {
             Logger::error('socket_invalid_json', ['response' => $response]);

@@ -43,7 +43,7 @@ class StatusdashboardField extends FormField
         $selfTestBtn = Text::_('PLG_SYSTEM_SGCACHE_STATUS_SELFTEST_BTN');
         $labelRecent = Text::_('PLG_SYSTEM_SGCACHE_STATUS_LABEL_RECENT');
         // Cache-bust the logo on plugin updates so browsers fetch the new SVG
-        $logoVer = '2.3.0';
+        $logoVer = '2.3.1';
         $logoUrl = Uri::root(true) . '/media/plg_system_sgcache/images/logo.svg?v=' . $logoVer;
 
         $isSiteGround = SiteToolsClient::isSiteGround();
