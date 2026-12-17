@@ -3,7 +3,7 @@
 ## 🚧 Unreleased
 
 ### 🔒 Security
-- **Security hardening of the admin actions**: purging, clearing the log and sending a support message now only work from the plugin's own buttons, and log exports are sent so a browser never treats them as a page.
+- **Security hardening of the admin actions**: purging, clearing the log and sending a support message now only work from the plugin's own buttons, and the log exports and every answer the plugin sends to its admin screens are sent so a browser never treats them as a page.
 
 ### 📦 New Features
 - **Support tab**: set the support email, page and name used in the plugin's messages, and send a message to support from the plugin itself. Your site details (site address, plugin, Joomla and PHP versions, whether SiteGround is detected and the main settings) go along and are listed on the tab; you can add the 10 newest warnings and errors from the log. If the site can't send email, the text is shown so you can copy it.

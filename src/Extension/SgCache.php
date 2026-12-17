@@ -2265,6 +2265,20 @@ class SgCache extends CMSPlugin implements SubscriberInterface
 
     private function setAjaxResult(Event $event, string $result): void
     {
+        // Every answer here is JSON. Send it as JSON, with < > & ' " escaped,
+        // so a browser shown one of these addresses directly never reads text
+        // from the log (visited paths) as HTML. Decoded as objects, so {}
+        // stays {}.
+        $decoded = json_decode($result);
+
+        if (json_last_error() === JSON_ERROR_NONE) {
+            $result = (string) json_encode($decoded, AdminAssets::JSON_FLAGS | JSON_UNESCAPED_UNICODE);
+            $app    = $this->getApplication();
+            $app->mimeType = 'application/json';
+            $app->getDocument()?->setMimeEncoding('application/json');
+            $app->setHeader('X-Content-Type-Options', 'nosniff', true);
+        }
+
         if (method_exists($event, 'addResult')) {
             $event->addResult($result);
         } else {
