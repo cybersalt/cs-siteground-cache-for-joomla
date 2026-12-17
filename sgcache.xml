@@ -58,6 +58,10 @@
         <language tag="cs-CZ">language/cs-CZ/plg_system_sgcache.sys.ini</language>
         <language tag="sv-SE">language/sv-SE/plg_system_sgcache.ini</language>
         <language tag="sv-SE">language/sv-SE/plg_system_sgcache.sys.ini</language>
+        <language tag="nb-NO">language/nb-NO/plg_system_sgcache.ini</language>
+        <language tag="nb-NO">language/nb-NO/plg_system_sgcache.sys.ini</language>
+        <language tag="nn-NO">language/nn-NO/plg_system_sgcache.ini</language>
+        <language tag="nn-NO">language/nn-NO/plg_system_sgcache.sys.ini</language>
     </languages>
 
     <changelogurl>https://www.cybersalt.com/index.php?option=com_csreleasemanager&amp;task=api.changelogxml&amp;format=raw&amp;element=sgcache</changelogurl>
