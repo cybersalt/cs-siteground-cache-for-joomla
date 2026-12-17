@@ -4,6 +4,38 @@
     <div class="version">
         <h2>🚧 Unreleased</h2>
 
+        <h3>🔒 Security</h3>
+        <ul>
+            <li><strong>Security hardening of the admin actions</strong>: purging, clearing the log and sending a support message now only work from the plugin's own buttons, and log exports are sent so a browser never treats them as a page.</li>
+        </ul>
+
+        <h3>📦 New Features</h3>
+        <ul>
+            <li><strong>Support tab</strong>: set the support email, page and name used in the plugin's messages, and send a message to support from the plugin itself. Your site details (site address, plugin, Joomla and PHP versions, whether SiteGround is detected and the main settings) go along and are listed on the tab; you can add the 10 newest warnings and errors from the log. If the site can't send email, the text is shown so you can copy it.</li>
+            <li><strong>Log viewer</strong>: the stat cards (log entries, last 24 hours, purges, warnings, errors) are now filters, there is a free-text search and a time filter (last hour, 24 hours, 7 days, 30 days), <em>Download CSV</em> and <em>Dump</em> (plain text in a new tab) export exactly what is shown, and <em>Clear All</em> asks in a dialog instead of a browser pop-up.</li>
+        </ul>
+
+        <h3>🔧 Improvements</h3>
+        <ul>
+            <li><strong>Purging locks the screen while it runs</strong>: the header button and <em>Purge All Cache</em> show a dialog that says what is happening and can't be closed by accident; it closes by itself when SiteGround confirms, or shows the error (with who to contact) when it doesn't.</li>
+            <li><strong>Dark mode</strong>: the full-page log viewer, the status panel and the debug panel now follow Joomla's light or dark admin theme instead of fixed colours.</li>
+            <li><strong>Every word is translatable</strong>: the log viewers, status tiles, debug panel and messages that were still in English now use language strings.</li>
+            <li><strong>Yes/No switches are green and red buttons</strong>, like the rest of Joomla's settings.</li>
+            <li><strong>Error messages say who to contact</strong>, using the Support tab's settings, and the install screen links to that support page instead of GitHub.</li>
+            <li><strong>Joomla's Changelog button</strong> reads the release notes from the Cybersalt update server.</li>
+        </ul>
+
+        <h3>🐛 Bug Fixes</h3>
+        <ul>
+            <li><strong>The header button's path menu didn't open on edit screens</strong> (such as this plugin's own settings), where Joomla doesn't load its dropdown script. It now opens everywhere.</li>
+            <li><strong>The dropdown's divider showed as a white band</strong> in the dark admin theme.</li>
+        </ul>
+
+        <h3>🌐 Languages</h3>
+        <ul>
+            <li><strong>Norwegian Bokmål (nb-NO) and Nynorsk (nn-NO)</strong> added, so the plugin now ships in all 17 Cybersalt languages, and every new string is translated.</li>
+        </ul>
+
         <h3>📦 Build</h3>
         <ul>
             <li><strong>CI on every push</strong>: GitHub Actions checks PHP syntax on PHP 8.1, 8.3 and 8.4, the manifest, XML and every language file (Joomla-Brain's <code>tests/check.php</code>), JavaScript syntax, and runs the plugin's caching harness (<code>tests/run-harness.sh</code>).</li>

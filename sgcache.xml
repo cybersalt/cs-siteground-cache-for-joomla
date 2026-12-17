@@ -22,7 +22,9 @@
     </files>
 
     <media destination="plg_system_sgcache" folder="media">
+        <folder>css</folder>
         <folder>images</folder>
+        <folder>js</folder>
     </media>
 
     <languages>
@@ -58,7 +60,7 @@
         <language tag="sv-SE">language/sv-SE/plg_system_sgcache.sys.ini</language>
     </languages>
 
-    <changelogurl>https://raw.githubusercontent.com/cybersalt/cs-siteground-cache-for-joomla/main/changelog.xml</changelogurl>
+    <changelogurl>https://www.cybersalt.com/index.php?option=com_csreleasemanager&amp;task=api.changelogxml&amp;format=raw&amp;element=sgcache</changelogurl>
 
     <updateservers>
         <server type="extension" name="Cybersalt SiteGround Cache Updates">https://www.cybersalt.com/index.php?option=com_csreleasemanager&amp;task=api.updatexml&amp;format=raw&amp;element=sgcache</server>
@@ -88,11 +90,10 @@
                     label="PLG_SYSTEM_SGCACHE_ENABLE_DYNAMIC_CACHE"
                     description="PLG_SYSTEM_SGCACHE_ENABLE_DYNAMIC_CACHE_DESC"
                     default="1"
-                    class="btn-group"
-                    layout="joomla.form.field.radio.switcher"
+                    class="btn-group btn-group-yesno"
                 >
-                    <option value="0">JNO</option>
                     <option value="1">JYES</option>
+                    <option value="0">JNO</option>
                 </field>
 
                 <field
@@ -101,11 +102,10 @@
                     label="PLG_SYSTEM_SGCACHE_ENABLE_AUTOFLUSH"
                     description="PLG_SYSTEM_SGCACHE_ENABLE_AUTOFLUSH_DESC"
                     default="1"
-                    class="btn-group"
-                    layout="joomla.form.field.radio.switcher"
+                    class="btn-group btn-group-yesno"
                 >
-                    <option value="0">JNO</option>
                     <option value="1">JYES</option>
+                    <option value="0">JNO</option>
                 </field>
 
                 <field
@@ -178,11 +178,10 @@
                     label="PLG_SYSTEM_SGCACHE_CACHE_FORM_PAGES"
                     description="PLG_SYSTEM_SGCACHE_CACHE_FORM_PAGES_DESC"
                     default="1"
-                    class="btn-group"
-                    layout="joomla.form.field.radio.switcher"
+                    class="btn-group btn-group-yesno"
                 >
-                    <option value="0">JNO</option>
                     <option value="1">JYES</option>
+                    <option value="0">JNO</option>
                 </field>
 
                 <field
@@ -225,11 +224,10 @@
                     label="PLG_SYSTEM_SGCACHE_SHOW_TOOLBAR_BUTTON"
                     description="PLG_SYSTEM_SGCACHE_SHOW_TOOLBAR_BUTTON_DESC"
                     default="1"
-                    class="btn-group"
-                    layout="joomla.form.field.radio.switcher"
+                    class="btn-group btn-group-yesno"
                 >
-                    <option value="0">JNO</option>
                     <option value="1">JYES</option>
+                    <option value="0">JNO</option>
                 </field>
 
                 <field
@@ -262,11 +260,10 @@
                     label="PLG_SYSTEM_SGCACHE_ENABLE_LOGGING"
                     description="PLG_SYSTEM_SGCACHE_ENABLE_LOGGING_DESC"
                     default="0"
-                    class="btn-group"
-                    layout="joomla.form.field.radio.switcher"
+                    class="btn-group btn-group-yesno"
                 >
-                    <option value="0">JNO</option>
                     <option value="1">JYES</option>
+                    <option value="0">JNO</option>
                 </field>
 
                 <field
@@ -275,12 +272,11 @@
                     label="PLG_SYSTEM_SGCACHE_VERBOSE_LOGGING"
                     description="PLG_SYSTEM_SGCACHE_VERBOSE_LOGGING_DESC"
                     default="0"
-                    class="btn-group"
-                    layout="joomla.form.field.radio.switcher"
+                    class="btn-group btn-group-yesno"
                     showon="enable_logging:1"
                 >
-                    <option value="0">JNO</option>
                     <option value="1">JYES</option>
+                    <option value="0">JNO</option>
                 </field>
 
                 <field
@@ -289,11 +285,10 @@
                     label="PLG_SYSTEM_SGCACHE_ENABLE_DEBUG"
                     description="PLG_SYSTEM_SGCACHE_ENABLE_DEBUG_DESC"
                     default="0"
-                    class="btn-group"
-                    layout="joomla.form.field.radio.switcher"
+                    class="btn-group btn-group-yesno"
                 >
-                    <option value="0">JNO</option>
                     <option value="1">JYES</option>
+                    <option value="0">JNO</option>
                 </field>
 
                 <field
@@ -331,11 +326,10 @@
                     label="PLG_SYSTEM_SGCACHE_VARY_USER_AGENT"
                     description="PLG_SYSTEM_SGCACHE_VARY_USER_AGENT_DESC"
                     default="0"
-                    class="btn-group"
-                    layout="joomla.form.field.radio.switcher"
+                    class="btn-group btn-group-yesno"
                 >
-                    <option value="0">JNO</option>
                     <option value="1">JYES</option>
+                    <option value="0">JNO</option>
                 </field>
 
                 <field
@@ -351,11 +345,10 @@
                     label="PLG_SYSTEM_SGCACHE_CACHE_LOGGED_IN"
                     description="PLG_SYSTEM_SGCACHE_CACHE_LOGGED_IN_DESC"
                     default="0"
-                    class="btn-group"
-                    layout="joomla.form.field.radio.switcher"
+                    class="btn-group btn-group-yesno"
                 >
-                    <option value="0">JNO</option>
                     <option value="1">JYES</option>
+                    <option value="0">JNO</option>
                 </field>
 
                 <field
@@ -364,11 +357,10 @@
                     label="PLG_SYSTEM_SGCACHE_SUPPRESS_SESSION_COOKIE"
                     description="PLG_SYSTEM_SGCACHE_SUPPRESS_SESSION_COOKIE_DESC"
                     default="1"
-                    class="btn-group"
-                    layout="joomla.form.field.radio.switcher"
+                    class="btn-group btn-group-yesno"
                 >
-                    <option value="0">JNO</option>
                     <option value="1">JYES</option>
+                    <option value="0">JNO</option>
                 </field>
 
                 <field
@@ -383,6 +375,45 @@
                     type="purgebutton"
                     label="PLG_SYSTEM_SGCACHE_PURGE_BUTTON"
                     description="PLG_SYSTEM_SGCACHE_PURGE_BUTTON_DESC"
+                />
+            </fieldset>
+
+            <fieldset name="support" label="PLG_SYSTEM_SGCACHE_FIELDSET_SUPPORT">
+                <field
+                    name="support_email"
+                    type="email"
+                    label="PLG_SYSTEM_SGCACHE_FIELD_SUPPORT_EMAIL_LABEL"
+                    description="PLG_SYSTEM_SGCACHE_FIELD_SUPPORT_EMAIL_DESC"
+                    default="support@cybersalt.com"
+                    validate="email"
+                    filter="string"
+                />
+
+                <field
+                    name="support_url"
+                    type="url"
+                    label="PLG_SYSTEM_SGCACHE_FIELD_SUPPORT_URL_LABEL"
+                    description="PLG_SYSTEM_SGCACHE_FIELD_SUPPORT_URL_DESC"
+                    default="https://www.cybersalt.com/services/support-request-form"
+                    validate="url"
+                    schemes="http,https"
+                    filter="url"
+                />
+
+                <field
+                    name="support_label"
+                    type="text"
+                    label="PLG_SYSTEM_SGCACHE_FIELD_SUPPORT_LABEL_LABEL"
+                    description="PLG_SYSTEM_SGCACHE_FIELD_SUPPORT_LABEL_DESC"
+                    default="Cybersalt support"
+                    maxlength="100"
+                    filter="string"
+                />
+
+                <field
+                    name="supportform"
+                    type="supportform"
+                    label=""
                 />
             </fieldset>
 

@@ -342,6 +342,36 @@ return new class () implements InstallerScriptInterface {
         }
     }
 
+    /**
+     * The Support URL from the plugin's settings (Support tab), escaped for
+     * an href; the Cybersalt support form when none is saved yet (a fresh
+     * install) or the saved one isn't an http(s) address.
+     */
+    private function supportUrl(): string
+    {
+        $url = 'https://www.cybersalt.com/services/support-request-form';
+
+        try {
+            $db    = Factory::getContainer()->get(DatabaseInterface::class);
+            $query = $db->getQuery(true)
+                ->select($db->quoteName('params'))
+                ->from($db->quoteName('#__extensions'))
+                ->where($db->quoteName('type') . ' = ' . $db->quote('plugin'))
+                ->where($db->quoteName('folder') . ' = ' . $db->quote('system'))
+                ->where($db->quoteName('element') . ' = ' . $db->quote('sgcache'));
+            $params = json_decode((string) $db->setQuery($query)->loadResult(), true);
+            $saved  = \is_array($params) ? trim((string) ($params['support_url'] ?? '')) : '';
+
+            if (preg_match('#^https?://[^\s"\'<>]+$#i', $saved)) {
+                $url = $saved;
+            }
+        } catch (\Throwable $e) {
+            // Keep the default.
+        }
+
+        return htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
     private function renderInstallCard(string $type): void
     {
         // The card is HTML for the admin installer page; under the CLI it has
@@ -372,7 +402,8 @@ return new class () implements InstallerScriptInterface {
 
         $pluginUrl  = 'index.php?option=com_plugins&filter[folder]=system&filter[element]=sgcache';
         $vendorUrl  = 'https://www.cybersalt.com';
-        $supportUrl = 'https://github.com/cybersalt/cs-siteground-cache-for-joomla/issues';
+        $supportUrl   = $this->supportUrl();
+        $supportLabel = $e('PLG_SYSTEM_SGCACHE_POSTINSTALL_SUPPORT');
         $logoUrl    = Uri::root() . 'media/plg_system_sgcache/images/logo.svg';
 
         // SiteGround-detection warning only renders when the daemon socket isn't present.
@@ -448,7 +479,7 @@ html[data-color-scheme="dark"] .cs-install-card {
             &middot;
             <a href="{$vendorUrl}" target="_blank" rel="noopener noreferrer">Cybersalt</a>
             &middot;
-            <a href="{$supportUrl}" target="_blank" rel="noopener noreferrer">Report a bug</a>
+            <a href="{$supportUrl}" target="_blank" rel="noopener noreferrer">{$supportLabel}</a>
         </p>
     </div>
 </div>

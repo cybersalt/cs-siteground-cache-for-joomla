@@ -12,7 +12,7 @@ namespace Cybersalt\Plugin\System\SgCache\Field;
 
 use Joomla\CMS\Form\FormField;
 use Joomla\CMS\Language\Text;
-use Joomla\CMS\Uri\Uri;
+use Cybersalt\Plugin\System\SgCache\LogViewer;
 
 class GettingstartedField extends FormField
 {
@@ -20,9 +20,8 @@ class GettingstartedField extends FormField
 
     protected function getInput(): string
     {
-        // Cache-bust the logo on plugin updates so browsers fetch the new SVG
-        $logoVer = '2.3.1';
-        $logoUrl = Uri::root(true) . '/media/plg_system_sgcache/images/logo.svg?v=' . $logoVer;
+        // Cache-busted by the file's own date, so no version to keep in step.
+        $logoUrl = htmlspecialchars(LogViewer::mediaUrl('images/logo.svg'), ENT_QUOTES, 'UTF-8');
 
         $welcome   = Text::_('PLG_SYSTEM_SGCACHE_GS_WELCOME');
         $tagline   = Text::_('PLG_SYSTEM_SGCACHE_GS_TAGLINE');

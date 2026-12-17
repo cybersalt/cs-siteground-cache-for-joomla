@@ -14,7 +14,10 @@ use Joomla\CMS\Form\FormField;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Session\Session;
 use Joomla\CMS\Uri\Uri;
+use Cybersalt\Plugin\System\SgCache\AdminAssets;
+use Cybersalt\Plugin\System\SgCache\LogViewer;
 use Cybersalt\Plugin\System\SgCache\SiteToolsClient;
+use Cybersalt\Plugin\System\SgCache\SupportHelper;
 
 class StatusdashboardField extends FormField
 {
@@ -38,13 +41,20 @@ class StatusdashboardField extends FormField
             'details'  => Text::_('PLG_SYSTEM_SGCACHE_STATUS_SELFTEST_DETAILS'),
             'none'     => Text::_('PLG_SYSTEM_SGCACHE_STATUS_RECENT_NONE'),
             'recent'   => Text::_('PLG_SYSTEM_SGCACHE_STATUS_RECENT_VALUE'),
-            'failed'   => Text::_('PLG_SYSTEM_SGCACHE_PURGE_FAILED'),
+            'failed'   => Text::_('PLG_SYSTEM_SGCACHE_STATUS_SELFTEST_FAILED') . ' ' . SupportHelper::getContactSentence(),
+            'testing'      => Text::_('PLG_SYSTEM_SGCACHE_STATUS_TESTING'),
+            'reachable'    => Text::_('PLG_SYSTEM_SGCACHE_STATUS_REACHABLE'),
+            'notReachable' => Text::_('PLG_SYSTEM_SGCACHE_STATUS_NOT_REACHABLE'),
+            'notOnSg'      => Text::_('PLG_SYSTEM_SGCACHE_STATUS_NOT_ON_SG'),
+            'testFailed'   => Text::_('PLG_SYSTEM_SGCACHE_STATUS_TEST_FAILED'),
+            'stripping'    => Text::_('PLG_SYSTEM_SGCACHE_STATUS_STRIPPING'),
+            'notStripping' => Text::_('PLG_SYSTEM_SGCACHE_STATUS_NOT_STRIPPING'),
+            'strippingDef' => Text::_('PLG_SYSTEM_SGCACHE_STATUS_STRIPPING_DEFAULT'),
         ], $jsFlags);
         $selfTestBtn = Text::_('PLG_SYSTEM_SGCACHE_STATUS_SELFTEST_BTN');
         $labelRecent = Text::_('PLG_SYSTEM_SGCACHE_STATUS_LABEL_RECENT');
-        // Cache-bust the logo on plugin updates so browsers fetch the new SVG
-        $logoVer = '2.3.1';
-        $logoUrl = Uri::root(true) . '/media/plg_system_sgcache/images/logo.svg?v=' . $logoVer;
+        $logoUrl = htmlspecialchars(LogViewer::mediaUrl('images/logo.svg'), ENT_QUOTES, 'UTF-8');
+        $assets  = AdminAssets::useInForm();
 
         $isSiteGround = SiteToolsClient::isSiteGround();
         $sgStatusText = $isSiteGround
@@ -64,97 +74,8 @@ class StatusdashboardField extends FormField
         $never         = Text::_('PLG_SYSTEM_SGCACHE_STATUS_NEVER');
 
         return <<<HTML
-        <style>
-            /* Scoped theme variables (light defaults, switch on any dark-mode trigger) */
-            .sgstatus-grid {
-                --sg-text: #212529;
-                --sg-text-muted: #6c757d;
-                --sg-bg: #ffffff;
-                --sg-bg-subtle: #f8f9fa;
-                --sg-bg-elevated: #ffffff;
-                --sg-border: #dee2e6;
-            }
-            [data-bs-theme="dark"] .sgstatus-grid,
-            [data-color-scheme="dark"] .sgstatus-grid,
-            .theme-dark .sgstatus-grid {
-                --sg-text: rgba(255, 255, 255, 0.92);
-                --sg-text-muted: rgba(255, 255, 255, 0.6);
-                --sg-bg: rgba(255, 255, 255, 0.02);
-                --sg-bg-subtle: rgba(255, 255, 255, 0.04);
-                --sg-bg-elevated: rgba(255, 255, 255, 0.06);
-                --sg-border: rgba(255, 255, 255, 0.12);
-            }
-            .sgstatus-card {
-                background: linear-gradient(135deg, #1e40af 0%, #0f1e4d 100%);
-                color: #fff;
-                border-radius: 10px;
-                padding: 18px 20px;
-                margin-bottom: 16px;
-                box-shadow: 0 2px 12px rgba(15, 30, 77, 0.15);
-                display: flex;
-                gap: 18px;
-                align-items: center;
-                flex-wrap: wrap;
-            }
-            .sgstatus-card-logo {
-                flex: 0 0 auto;
-                width: 64px; height: 64px;
-                background: rgba(255, 255, 255, 0.96);
-                border-radius: 50%;
-                display: flex; align-items: center; justify-content: center;
-                padding: 10px;
-                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
-            }
-            .sgstatus-card-logo img { display: block; width: 100%; height: 100%; }
-            .sgstatus-card-title { flex: 1 1 auto; min-width: 200px; }
-            .sgstatus-card-title h3 { margin: 0 0 2px; font-size: 17px; font-weight: 700; color: #fff; }
-            .sgstatus-card-title p  { margin: 0; font-size: 12px; color: rgba(255,255,255,0.75); }
-            .sgstatus-card-actions { flex: 0 0 auto; }
-            .sgstatus-card-actions .btn { background: #fbbf24; color: #0f1e4d; border: 0; font-weight: 600; }
-            .sgstatus-card-actions .btn:hover { background: #f59e0b; color: #0f1e4d; }
-
-            .sgstatus-grid {
-                display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-                gap: 10px;
-                margin: 0 0 16px;
-            }
-            .sgstatus-tile {
-                background: var(--sg-bg-subtle);
-                border: 1px solid var(--sg-border);
-                border-radius: 8px;
-                padding: 12px 14px;
-                font-size: 13px;
-                color: var(--sg-text);
-            }
-            .sgstatus-tile-label {
-                color: var(--sg-text-muted);
-                font-size: 11px;
-                text-transform: uppercase;
-                letter-spacing: 0.5px;
-                margin-bottom: 4px;
-            }
-            .sgstatus-tile-value { font-weight: 600; font-size: 14px; line-height: 1.3; }
-            .sgstatus-tile.ok    .sgstatus-tile-value { color: var(--bs-success, #198754); }
-            .sgstatus-tile.warn  .sgstatus-tile-value { color: var(--bs-warning, #ffc107); }
-            .sgstatus-tile.fail  .sgstatus-tile-value { color: var(--bs-danger,  #dc3545); }
-            .sgstatus-tile-dot {
-                display: inline-block;
-                width: 8px; height: 8px;
-                border-radius: 50%;
-                margin-right: 6px;
-                vertical-align: middle;
-            }
-            .sgstatus-tile.ok   .sgstatus-tile-dot { background: var(--bs-success, #198754); }
-            .sgstatus-tile.warn .sgstatus-tile-dot { background: var(--bs-warning, #ffc107); }
-            .sgstatus-tile.fail .sgstatus-tile-dot { background: var(--bs-danger,  #dc3545); }
-            .sgstatus-card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-            #sgstatus-selftest:empty, #sgstatus-warning:empty { display: none; }
-            #sgstatus-selftest .sgstatus-result { margin-bottom: 8px; }
-            #sgstatus-selftest .sgstatus-result-url { font-size: 12px; word-break: break-all; opacity: .8; }
-            #sgstatus-selftest details { margin-top: 4px; font-size: 12px; }
-            #sgstatus-selftest pre { margin: 4px 0 0; white-space: pre-wrap; font-size: 11px; }
-        </style>
+        {$assets}
+        <div class="sgstatus">
 
         <div class="sgstatus-card">
             <div class="sgstatus-card-logo">
@@ -165,8 +86,8 @@ class StatusdashboardField extends FormField
                 <p>{$subtitle}</p>
             </div>
             <div class="sgstatus-card-actions">
-                <button type="button" class="btn btn-sm" onclick="sgstatusRunTest()">{$testBtn}</button>
-                <button type="button" class="btn btn-sm" id="sgstatus-selftest-btn" onclick="sgstatusSelfTest()">{$selfTestBtn}</button>
+                <button type="button" class="btn btn-sm btn-primary" onclick="sgstatusRunTest()">{$testBtn}</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="sgstatus-selftest-btn" onclick="sgstatusSelfTest()">{$selfTestBtn}</button>
             </div>
         </div>
 
@@ -194,6 +115,7 @@ class StatusdashboardField extends FormField
                 <div class="sgstatus-tile-label">{$labelLastTest}</div>
                 <div class="sgstatus-tile-value">{$never}</div>
             </div>
+        </div>
         </div>
 
         <script>
@@ -270,7 +192,12 @@ class StatusdashboardField extends FormField
                 el.classList.remove('ok', 'warn', 'fail');
                 if (cls) el.classList.add(cls);
                 var v = el.querySelector('.sgstatus-tile-value');
-                if (v) v.innerHTML = '<span class="sgstatus-tile-dot"></span>' + text;
+                if (!v) return;
+                v.textContent = '';
+                var dot = document.createElement('span');
+                dot.className = 'sgstatus-tile-dot';
+                v.appendChild(dot);
+                v.appendChild(document.createTextNode(text));
             }
 
             function setLastTest(text) {
@@ -281,18 +208,18 @@ class StatusdashboardField extends FormField
             }
 
             window.sgstatusRunTest = function() {
-                setTile('sgstatus-tile-socket', '', 'Testing…');
+                setTile('sgstatus-tile-socket', '', S.testing);
                 fetch(TEST_URL).then(function(r) { return r.json(); }).then(function(d) {
                     if (d.siteground && d.daemon) {
-                        setTile('sgstatus-tile-socket', 'ok', 'Reachable');
+                        setTile('sgstatus-tile-socket', 'ok', S.reachable);
                     } else if (d.siteground) {
-                        setTile('sgstatus-tile-socket', 'fail', 'Not reachable');
+                        setTile('sgstatus-tile-socket', 'fail', S.notReachable);
                     } else {
-                        setTile('sgstatus-tile-socket', 'warn', 'Not on SiteGround');
+                        setTile('sgstatus-tile-socket', 'warn', S.notOnSg);
                     }
                     setLastTest(new Date().toLocaleString());
                 }).catch(function() {
-                    setTile('sgstatus-tile-socket', 'fail', 'Test failed');
+                    setTile('sgstatus-tile-socket', 'fail', S.testFailed);
                     setLastTest(new Date().toLocaleString());
                 });
             };
@@ -300,10 +227,10 @@ class StatusdashboardField extends FormField
             function readSuppressSetting() {
                 var input = document.querySelector('input[name="jform[params][suppress_session_cookie]"]:checked');
                 if (input) {
-                    if (input.value === '1') setTile('sgstatus-tile-cookie', 'ok', 'Stripping');
-                    else                    setTile('sgstatus-tile-cookie', 'warn', 'Not stripping');
+                    if (input.value === '1') setTile('sgstatus-tile-cookie', 'ok', S.stripping);
+                    else                    setTile('sgstatus-tile-cookie', 'warn', S.notStripping);
                 } else {
-                    setTile('sgstatus-tile-cookie', 'ok', 'Stripping (default)');
+                    setTile('sgstatus-tile-cookie', 'ok', S.strippingDef);
                 }
             }
 

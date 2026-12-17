@@ -12,6 +12,8 @@ namespace Cybersalt\Plugin\System\SgCache\Extension;
 
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
+use Joomla\CMS\Mail\MailerFactoryInterface;
+use Joomla\CMS\Mail\MailHelper;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Session\Session;
 use Joomla\CMS\Uri\Uri;
@@ -20,11 +22,13 @@ use Joomla\Database\DatabaseInterface;
 use Joomla\Event\Event;
 use Joomla\Event\Priority;
 use Joomla\Event\SubscriberInterface;
+use Cybersalt\Plugin\System\SgCache\AdminAssets;
 use Cybersalt\Plugin\System\SgCache\Decisions;
 use Cybersalt\Plugin\System\SgCache\FormTokens;
 use Cybersalt\Plugin\System\SgCache\Logger;
 use Cybersalt\Plugin\System\SgCache\PageProbe;
 use Cybersalt\Plugin\System\SgCache\SiteToolsClient;
+use Cybersalt\Plugin\System\SgCache\SupportHelper;
 
 class SgCache extends CMSPlugin implements SubscriberInterface
 {
@@ -965,10 +969,10 @@ class SgCache extends CMSPlugin implements SubscriberInterface
                 </a>
                 <button type="button" class="header-item-content dropdown-toggle dropdown-toggle-split sgcache-split-toggle" data-bs-toggle="dropdown" aria-expanded="false">
                     <span class="icon-chevron-down" aria-hidden="true"></span>
-                    <span class="visually-hidden">Toggle Dropdown</span>
+                    <span class="visually-hidden">{$this->esc(Text::_('PLG_SYSTEM_SGCACHE_TOOLBAR_MORE'))}</span>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
-                    <li><a class="dropdown-item" href="#" onclick="sgcacheToolbarPurge('all'); return false;">{$this->esc($purgeAllLabel)}</a></li>
+                    <li><a class="dropdown-item" href="#" onclick="sgcacheMenu(false); sgcacheToolbarPurge('all'); return false;">{$this->esc($purgeAllLabel)}</a></li>
                     <li><hr class="dropdown-divider"></li>
                     {$pathItems}
                 </ul>
@@ -979,15 +983,15 @@ class SgCache extends CMSPlugin implements SubscriberInterface
 
     private function buildToolbarAssets(string $ajaxUrl): string
     {
-        // All values passed into JS string context use json_encode() — safe across
-        // any character including quotes, newlines, unicode tricks. Defends against
-        // a malicious live_site config or unusual HTTP_HOST that could otherwise
-        // break out of a single-quoted JS literal. Matches the v2.1.0 hardening
-        // pattern in tmpl/viewer.php.
-        $ajaxUrlJs   = json_encode($ajaxUrl,                                                       JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES);
-        $successJs   = json_encode(Text::_('PLG_SYSTEM_SGCACHE_PURGE_SUCCESS'),                    JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
-        $failJs      = json_encode(Text::_('PLG_SYSTEM_SGCACHE_PURGE_FAILED'),                     JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
-        $purgingJs   = json_encode(Text::_('PLG_SYSTEM_SGCACHE_TOOLBAR_PURGING'),                  JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        // Language strings go into JS through json_encode() with the HEX flags,
+        // safe in a <script> block whatever they contain.
+        $successJs = json_encode(Text::_('PLG_SYSTEM_SGCACHE_PURGE_SUCCESS'), AdminAssets::JSON_FLAGS);
+        $failJs    = json_encode(Text::_('PLG_SYSTEM_SGCACHE_PURGE_FAILED'), AdminAssets::JSON_FLAGS);
+
+        // admin.js (lock-out modal + POST helper) may already be on the page,
+        // printed by the plugin's own settings fields.
+        $body   = $this->getApplication()->getBody();
+        $script = str_contains($body, 'plg_system_sgcache/js/admin.js') ? AdminAssets::config() : AdminAssets::tags();
 
         return <<<HTML
         <style>
@@ -995,43 +999,54 @@ class SgCache extends CMSPlugin implements SubscriberInterface
            Bootstrap's so J5 doesn't get two. */
         .sgcache-split-toggle::after { display: none; }
         .sgcache-split-toggle .icon-chevron-down { font-size: .75em; }
+        /* Atum's dark header menu drew the divider as a white band. */
+        #sgcache-toolbar-wrapper .dropdown-divider { height: 0; background: none; border-top: 1px solid currentColor; opacity: .2; }
         </style>
+        {$script}
         <script>
-        var sgcacheAjaxUrl = {$ajaxUrlJs};
+        // The purge runs behind a lock-out modal (admin.js); the label then
+        // says how it went for a few seconds.
         function sgcacheToolbarPurge(pathOrAll) {
             var btn = document.getElementById('sgcache-toolbar-btn');
-            var label = btn.querySelector('.sgcache-label');
+            var label = btn ? btn.querySelector('.sgcache-label') : null;
             var origText = label ? label.textContent.trim() : '';
-            btn.style.opacity = '0.6';
-            btn.style.pointerEvents = 'none';
-            if (label) label.textContent = {$purgingJs};
-            var url = sgcacheAjaxUrl + '&action=purge';
-            if (pathOrAll && pathOrAll !== 'all') { url += '&purge_path=' + encodeURIComponent(pathOrAll); }
-            fetch(url).then(function(r) { return r.json(); }).then(function(data) {
-                btn.style.opacity = '';
-                btn.style.pointerEvents = '';
-                if (data.success) {
-                    if (label) label.textContent = {$successJs};
-                } else {
-                    if (label) label.textContent = data.message || {$failJs};
-                }
-                setTimeout(function() { if (label) label.textContent = origText; }, 3000);
-            }).catch(function(e) {
-                btn.style.opacity = '';
-                btn.style.pointerEvents = '';
-                if (label) label.textContent = {$failJs};
-                setTimeout(function() { if (label) label.textContent = origText; }, 3000);
+            if (!window.SgCache) { return; }
+            window.SgCache.purge(pathOrAll).then(function (data) {
+                if (!label) { return; }
+                label.textContent = data.success ? {$successJs} : {$failJs};
+                setTimeout(function () { label.textContent = origText; }, 3000);
             });
         }
-        // Bind data-attribute-driven path picks via delegated event listener so
-        // path values never get interpolated into onclick attributes (which the
-        // browser HTML-decodes before JS sees them, defeating htmlspecialchars).
+        // Path picks are bound by a delegated listener reading data-* attributes,
+        // so admin-entered paths never go into an onclick attribute (which the
+        // browser HTML-decodes before JS sees it, defeating htmlspecialchars).
         document.addEventListener('click', function (ev) {
             var el = ev.target && ev.target.closest && ev.target.closest('.sgcache-purge-path');
             if (!el) return;
             ev.preventDefault();
+            sgcacheMenu(false);
             sgcacheToolbarPurge(el.getAttribute('data-sgcache-path') || 'all');
         });
+        // Many admin screens (edit forms) don't load Bootstrap's dropdown
+        // script, so the split button's menu never opened there. Open and
+        // close it ourselves when Bootstrap isn't there to do it.
+        function sgcacheMenu(open) {
+            var menu = document.querySelector('#sgcache-toolbar-wrapper .dropdown-menu');
+            var toggle = document.querySelector('#sgcache-toolbar-wrapper .sgcache-split-toggle');
+            if (!menu || !toggle || (window.bootstrap && window.bootstrap.Dropdown)) return;
+            menu.setAttribute('data-bs-popper', 'static');
+            menu.classList.toggle('show', open);
+            toggle.classList.toggle('show', open);
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+        document.addEventListener('click', function (ev) {
+            if (window.bootstrap && window.bootstrap.Dropdown) return;
+            var toggle = ev.target && ev.target.closest && ev.target.closest('.sgcache-split-toggle');
+            var menu = document.querySelector('#sgcache-toolbar-wrapper .dropdown-menu');
+            if (toggle) { ev.preventDefault(); sgcacheMenu(!(menu && menu.classList.contains('show'))); return; }
+            if (!(ev.target.closest && ev.target.closest('#sgcache-toolbar-wrapper .dropdown-menu'))) sgcacheMenu(false);
+        });
+        document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') sgcacheMenu(false); });
         </script>
         HTML;
     }
@@ -1132,40 +1147,44 @@ class SgCache extends CMSPlugin implements SubscriberInterface
 
     private function buildDebugPanel(array $entries, string $requestId, bool $isSiteGround, int $queueCount): string
     {
-        $sgStatus = $isSiteGround
-            ? '<span style="color:#28a745;">Detected</span>'
-            : '<span style="color:#ffc107;">Not detected</span>';
+        $t = fn (string $key): string => $this->esc(Text::_('PLG_SYSTEM_SGCACHE_' . $key));
 
-        $entryCount = \count($entries);
-        $toggleLabel = Text::_('PLG_SYSTEM_SGCACHE_DEBUG_PANEL_TITLE');
+        $sgStatus = $isSiteGround
+            ? '<span class="sgdebug-ok">' . $t('STATUS_SG_DETECTED') . '</span>'
+            : '<span class="sgdebug-warn">' . $t('STATUS_SG_NOT_DETECTED') . '</span>';
+
+        $entryCount  = \count($entries);
+        $toggleLabel = $t('DEBUG_PANEL_TITLE');
+        $flush       = $this->esc(Text::_($this->fullFlushTriggered ? 'JYES' : 'JNO'));
+        $rid         = $this->esc($requestId);
 
         // Build entry rows
         $rows = '';
         foreach ($entries as $entry) {
-            $level = $entry['level'] ?? 'info';
-            $levelColor = match ($level) {
-                'error'   => '#dc3545',
-                'warning' => '#ffc107',
-                'debug'   => '#6c757d',
-                default   => '#17a2b8',
-            };
+            $level = \in_array($entry['level'] ?? '', ['error', 'warning', 'debug', 'info'], true) ? $entry['level'] : 'info';
+            $label = $t('LOG_LEVEL_' . strtoupper($level));
             $event = $this->esc($entry['event'] ?? '');
-            $time = $entry['elapsed_ms'] ?? 0;
-            $data = !empty($entry['data']) ? $this->esc(json_encode($entry['data'], JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT)) : '';
+            $time  = (int) ($entry['elapsed_ms'] ?? 0);
+            $data  = !empty($entry['data']) ? $this->esc(json_encode($entry['data'], JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT)) : '';
 
             $rows .= <<<HTML
             <tr>
-                <td style="color:{$levelColor};font-weight:600;text-transform:uppercase;">{$level}</td>
+                <td class="sgdebug-level sgdebug-{$level}">{$label}</td>
                 <td>{$event}</td>
-                <td style="text-align:right;">{$time}ms</td>
-                <td><pre style="margin:0;white-space:pre-wrap;font-size:11px;max-height:120px;overflow:auto;">{$data}</pre></td>
+                <td style="text-align:right;">{$time} ms</td>
+                <td><pre>{$data}</pre></td>
             </tr>
             HTML;
         }
 
+        // Follows the admin theme: light values by default, dark values under
+        // Atum's dark-mode switches (J5 and J6 use different attributes).
         return <<<HTML
         <style>
             #sgcache-debug-panel {
+                --sgd-bg: #ffffff; --sgd-bar: #f1f3f5; --sgd-text: #212529; --sgd-muted: #5c636a;
+                --sgd-border: #ced4da; --sgd-accent: #0a58ca; --sgd-ok: #146c43; --sgd-warn: #8a5a00;
+                --sgd-fail: #b02a37; --sgd-info: #055160;
                 position: fixed;
                 bottom: 0;
                 left: 0;
@@ -1174,25 +1193,31 @@ class SgCache extends CMSPlugin implements SubscriberInterface
                 font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', monospace;
                 font-size: 12px;
             }
+            [data-bs-theme="dark"] #sgcache-debug-panel,
+            [data-color-scheme="dark"] #sgcache-debug-panel {
+                --sgd-bg: #1e1e1e; --sgd-bar: #252525; --sgd-text: #e0e0e0; --sgd-muted: #adb5bd;
+                --sgd-border: #3a3a3a; --sgd-accent: #6edff6; --sgd-ok: #75d6a0; --sgd-warn: #ffd166;
+                --sgd-fail: #ff8a95; --sgd-info: #6edff6;
+            }
             #sgcache-debug-toggle {
                 position: absolute;
                 bottom: 100%;
                 right: 20px;
                 padding: 4px 14px;
-                background: #1e1e1e;
-                color: #17a2b8;
-                border: 1px solid #333;
+                background: var(--sgd-bg);
+                color: var(--sgd-accent);
+                border: 1px solid var(--sgd-border);
                 border-bottom: none;
                 border-radius: 6px 6px 0 0;
                 cursor: pointer;
                 font-size: 12px;
                 font-family: inherit;
             }
-            #sgcache-debug-toggle:hover { background: #2d2d2d; }
+            #sgcache-debug-toggle:hover { background: var(--sgd-bar); }
             #sgcache-debug-body {
-                background: #1e1e1e;
-                color: #e0e0e0;
-                border-top: 2px solid #17a2b8;
+                background: var(--sgd-bg);
+                color: var(--sgd-text);
+                border-top: 2px solid var(--sgd-accent);
                 max-height: 300px;
                 overflow: auto;
                 display: none;
@@ -1202,45 +1227,46 @@ class SgCache extends CMSPlugin implements SubscriberInterface
                 display: flex;
                 gap: 20px;
                 padding: 6px 14px;
-                background: #252525;
-                border-bottom: 1px solid #333;
+                background: var(--sgd-bar);
+                border-bottom: 1px solid var(--sgd-border);
                 flex-wrap: wrap;
             }
             #sgcache-debug-bar span { white-space: nowrap; }
-            #sgcache-debug-table {
-                width: 100%;
-                border-collapse: collapse;
-            }
+            #sgcache-debug-table { width: 100%; border-collapse: collapse; }
             #sgcache-debug-table th {
                 text-align: left;
                 padding: 4px 10px;
-                background: #252525;
-                color: #999;
+                background: var(--sgd-bar);
+                color: var(--sgd-muted);
                 font-weight: 600;
-                border-bottom: 1px solid #333;
+                border-bottom: 1px solid var(--sgd-border);
                 position: sticky;
                 top: 0;
             }
-            #sgcache-debug-table td {
-                padding: 4px 10px;
-                border-bottom: 1px solid #2a2a2a;
-                vertical-align: top;
-            }
+            #sgcache-debug-table td { padding: 4px 10px; border-bottom: 1px solid var(--sgd-border); vertical-align: top; }
+            #sgcache-debug-table pre { margin: 0; white-space: pre-wrap; font-size: 11px; max-height: 120px; overflow: auto; color: inherit; }
+            #sgcache-debug-panel .sgdebug-level { font-weight: 600; text-transform: uppercase; }
+            #sgcache-debug-panel .sgdebug-error { color: var(--sgd-fail); }
+            #sgcache-debug-panel .sgdebug-warning { color: var(--sgd-warn); }
+            #sgcache-debug-panel .sgdebug-debug { color: var(--sgd-muted); }
+            #sgcache-debug-panel .sgdebug-info { color: var(--sgd-info); }
+            #sgcache-debug-panel .sgdebug-ok { color: var(--sgd-ok); }
+            #sgcache-debug-panel .sgdebug-warn { color: var(--sgd-warn); }
         </style>
         <div id="sgcache-debug-panel">
-            <button id="sgcache-debug-toggle" onclick="document.getElementById('sgcache-debug-body').classList.toggle('sgcache-debug-open')">
-                {$this->esc($toggleLabel)} ({$entryCount})
+            <button type="button" id="sgcache-debug-toggle" onclick="document.getElementById('sgcache-debug-body').classList.toggle('sgcache-debug-open')">
+                {$toggleLabel} ({$entryCount})
             </button>
             <div id="sgcache-debug-body">
                 <div id="sgcache-debug-bar">
-                    <span>Request: <strong>{$requestId}</strong></span>
-                    <span>SiteGround: {$sgStatus}</span>
-                    <span>Queue: <strong>{$queueCount}</strong> URLs</span>
-                    <span>Full flush: <strong>{$this->esc($this->fullFlushTriggered ? 'Yes' : 'No')}</strong></span>
-                    <span>Log entries: <strong>{$entryCount}</strong></span>
+                    <span>{$t('DEBUG_REQUEST')}: <strong>{$rid}</strong></span>
+                    <span>{$t('STATUS_LABEL_SG')}: {$sgStatus}</span>
+                    <span>{$t('DEBUG_QUEUE')}: <strong>{$queueCount}</strong></span>
+                    <span>{$t('DEBUG_FULL_FLUSH')}: <strong>{$flush}</strong></span>
+                    <span>{$t('LOG_STAT_TOTAL')}: <strong>{$entryCount}</strong></span>
                 </div>
                 <table id="sgcache-debug-table">
-                    <thead><tr><th>Level</th><th>Event</th><th>Time</th><th>Data</th></tr></thead>
+                    <thead><tr><th>{$t('LOG_FILTER_LEVEL')}</th><th>{$t('LOG_FILTER_EVENT')}</th><th>{$t('DEBUG_TIME')}</th><th>{$t('DEBUG_DATA')}</th></tr></thead>
                     <tbody>{$rows}</tbody>
                 </table>
             </div>
@@ -1362,9 +1388,28 @@ class SgCache extends CMSPlugin implements SubscriberInterface
 
         $action = $app->input->get('action', '');
 
+        // Actions that change something answer POST only, so a link (or an
+        // address with the token in it, kept in a browser history or a log)
+        // can never purge, clear the log or send a message.
+        if (\in_array($action, ['purge', 'clear', 'support'], true) && $app->input->getMethod() !== 'POST') {
+            $app->setHeader('Allow', 'POST', true);
+            $app->setHeader('status', '405', true);
+            $this->setAjaxResult($event, json_encode(['success' => false, 'error' => Text::_('PLG_SYSTEM_SGCACHE_POST_ONLY')]));
+            return;
+        }
+
         switch ($action) {
             case 'purge':
                 $this->ajaxPurge($event);
+                break;
+            case 'csv':
+                $this->ajaxExportLog('csv');
+                break;
+            case 'dump':
+                $this->ajaxExportLog('text');
+                break;
+            case 'support':
+                $this->setAjaxResult($event, json_encode($this->handleSupportMessage()));
                 break;
             case 'view':
                 $this->ajaxViewLog($event);
@@ -1415,7 +1460,7 @@ class SgCache extends CMSPlugin implements SubscriberInterface
             if (!preg_match('#^/[a-zA-Z0-9/_\-\.]*$#', $purgePath)) {
                 $this->setAjaxResult($event, json_encode([
                     'success' => false,
-                    'message' => 'Invalid path format.',
+                    'message' => Text::_('PLG_SYSTEM_SGCACHE_PURGE_INVALID_PATH'),
                 ]));
                 return;
             }
@@ -1440,17 +1485,87 @@ class SgCache extends CMSPlugin implements SubscriberInterface
 
     private function ajaxViewLog(Event $event): void
     {
-        $app = $this->getApplication();
-        $limit = $app->input->getInt('lines', 50);
-        $offset = $app->input->getInt('offset', 0);
-        $requestId = $app->input->getString('request_id', '');
-        $level = $app->input->getString('level', '');
-        $eventFilter = $app->input->getString('event', '');
+        $app    = $this->getApplication();
+        $limit  = max(1, min(1000, $app->input->getInt('lines', 50)));
+        $offset = max(0, $app->input->getInt('offset', 0));
 
-        $result = Logger::readEntries($limit, $offset, $requestId, $level, $eventFilter);
+        $result = Logger::readFiltered($this->logFilters(), $limit, $offset);
         $result['success'] = true;
 
         $this->setAjaxResult($event, json_encode($result));
+    }
+
+    /**
+     * The log viewer's filters from the request (the same names for the
+     * list, the CSV and the text dump, so an export holds what is shown).
+     *
+     * @return array{request_id: string, level: string, event: string, range: string, search: string, purges: bool}
+     */
+    private function logFilters(): array
+    {
+        $in = $this->getApplication()->input;
+
+        return [
+            'request_id' => mb_substr(trim($in->getString('request_id', '')), 0, 64),
+            'level'      => $in->getCmd('level', ''),
+            'event'      => mb_substr($in->getCmd('event', ''), 0, 100),
+            'range'      => $in->getCmd('range', ''),
+            'search'     => mb_substr(trim($in->getString('search', '')), 0, 200),
+            'purges'     => $in->getInt('purges', 0) === 1,
+        ];
+    }
+
+    /**
+     * Download the filtered log as CSV, or open it as plain text (Dump).
+     * Sent as attachment / text/plain with nosniff, so nothing in an entry
+     * can run as a page.
+     */
+    private function ajaxExportLog(string $format): void
+    {
+        $app     = $this->getApplication();
+        $entries = Logger::readFiltered($this->logFilters(), 100000, 0)['entries'];
+        $stamp   = date('Ymd-His');
+
+        if ($format === 'csv') {
+            $out = fopen('php://temp', 'r+');
+            fputcsv($out, ['timestamp', 'request_id', 'level', 'event', 'elapsed_ms', 'data'], ',', '"', '');
+
+            foreach ($entries as $e) {
+                $row = [
+                    (string) ($e['timestamp'] ?? ''),
+                    (string) ($e['request_id'] ?? ''),
+                    (string) ($e['level'] ?? ''),
+                    (string) ($e['event'] ?? ''),
+                    (string) (int) ($e['elapsed_ms'] ?? 0),
+                    (string) json_encode($e['data'] ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                ];
+                // A cell that starts with = + - @ (or a tab/CR) is a formula to
+                // a spreadsheet: prefix it so it is shown as text.
+                $row = array_map(static fn (string $v): string => preg_match('/^[=+\-@\t\r]/', $v) ? "'" . $v : $v, $row);
+                fputcsv($out, $row, ',', '"', '');
+            }
+
+            rewind($out);
+            $body = (string) stream_get_contents($out);
+            fclose($out);
+
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="sgcache-log-' . $stamp . '.csv"');
+        } else {
+            $lines = array_map(static fn (array $e): string => ($e['timestamp'] ?? '') . ' [' . ($e['request_id'] ?? '') . '] ['
+                . strtoupper((string) ($e['level'] ?? 'info')) . '] ' . ($e['event'] ?? '') . ' '
+                . json_encode($e['data'] ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $entries);
+            $body  = $lines === [] ? Text::_('PLG_SYSTEM_SGCACHE_LOG_NO_MATCH') . "\n" : implode("\n", $lines) . "\n";
+
+            header('Content-Type: text/plain; charset=utf-8');
+            header('Content-Disposition: inline; filename="sgcache-log-' . $stamp . '.txt"');
+        }
+
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: no-store, private');
+        header('Content-Length: ' . \strlen($body));
+        echo $body;
+        $app->close();
     }
 
     private function ajaxGetStats(Event $event): void
@@ -1471,7 +1586,8 @@ class SgCache extends CMSPlugin implements SubscriberInterface
 
         if (!is_file($logFile)) {
             header('HTTP/1.1 404 Not Found');
-            echo 'Log file not found.';
+            header('Content-Type: text/plain; charset=utf-8');
+            echo Text::_('PLG_SYSTEM_SGCACHE_LOG_FILE_NOT_FOUND');
             $this->getApplication()->close();
             return;
         }
@@ -1480,6 +1596,8 @@ class SgCache extends CMSPlugin implements SubscriberInterface
 
         header('Content-Type: application/octet-stream');
         header('Content-Disposition: attachment; filename="sgcache_' . date('Y-m-d_His') . '.log"');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: no-store, private');
         header('Content-Length: ' . \strlen($contents));
         echo $contents;
         $this->getApplication()->close();
@@ -1487,9 +1605,8 @@ class SgCache extends CMSPlugin implements SubscriberInterface
 
     private function ajaxRenderViewer(): void
     {
-        $token = Session::getFormToken();
-        $ajaxUrl = Uri::base() . 'index.php?option=com_ajax&plugin=sgcache&group=system&format=raw&' . $token . '=1';
-        $logFilePath = Logger::getLogFile();
+        $theme = $this->getApplication()->input->getCmd('theme', '');
+        $theme = \in_array($theme, ['light', 'dark'], true) ? $theme : '';
 
         // Defense-in-depth: prevent clickjacking on the standalone viewer page.
         // The viewer page has a "Clear Log" button; pinning frame-ancestors to none
@@ -1543,6 +1660,137 @@ class SgCache extends CMSPlugin implements SubscriberInterface
         $app->setHeader('X-Content-Type-Options', 'nosniff', true);
 
         $this->setAjaxResult($event, json_encode(['token' => Session::getFormToken()]));
+    }
+
+    /**
+     * Sends the Support tab's message to the saved support email through
+     * Joomla's mailer. The caller (onAjaxSgcache) already checked: administrator,
+     * core.manage, form token, POST. Here also core.edit on com_plugins (the
+     * form sits in the plugin's settings). One message a minute per session.
+     * When the site's mail fails, 'copy' holds the full text so the user can
+     * send it another way.
+     *
+     * @return array{ok: bool, message: string, copy: string}
+     */
+    private function handleSupportMessage(): array
+    {
+        $app    = $this->getApplication();
+        $user   = $app->getIdentity();
+        $params = SupportHelper::getParams();
+        $fail   = static fn (string $message, string $copy = ''): array => ['ok' => false, 'message' => $message, 'copy' => $copy];
+
+        if (!$user || $user->guest || !$user->authorise('core.edit', 'com_plugins')) {
+            return $fail(Text::_('PLG_SYSTEM_SGCACHE_ACCESS_DENIED'));
+        }
+
+        $input   = $app->getInput()->post;
+        $type    = (string) $input->getCmd('type', 'other');
+        $type    = \in_array($type, SupportHelper::MESSAGE_TYPES, true) ? $type : 'other';
+        $subject = $this->cleanLine((string) $input->getString('subject', ''), 150);
+        $message = trim(str_replace("\r\n", "\n", (string) $input->getRaw('message', '')));
+        $message = mb_substr(preg_replace('/[^\P{C}\n\t]/u', '', $message) ?? '', 0, 20000);
+        $replyTo = trim((string) $input->getString('reply_to', ''));
+        $attach  = $input->getInt('attach_log', 0) === 1;
+
+        if ($subject === '' || $message === '' || !MailHelper::isEmailAddress($replyTo)) {
+            return $fail(Text::_('PLG_SYSTEM_SGCACHE_SUPPORT_ERR_FIELDS'));
+        }
+
+        $to = SupportHelper::getSupportEmail($params);
+
+        if ($to === '') {
+            return $fail(Text::_('PLG_SYSTEM_SGCACHE_SUPPORT_ERR_NO_RECIPIENT'));
+        }
+
+        $session = $app->getSession();
+        $last    = (int) $session->get('plg_system_sgcache.support_sent', 0);
+
+        if ($last > 0 && time() - $last < 60) {
+            return $fail(Text::_('PLG_SYSTEM_SGCACHE_SUPPORT_ERR_WAIT'));
+        }
+
+        $typeLabel   = Text::_('PLG_SYSTEM_SGCACHE_SUPPORT_TYPE_' . strtoupper($type));
+        $mailSubject = Text::sprintf('PLG_SYSTEM_SGCACHE_SUPPORT_MAIL_SUBJECT', $typeLabel, $subject);
+        $name        = $this->cleanLine((string) $user->name, 100);
+
+        $lines = [
+            Text::_('PLG_SYSTEM_SGCACHE_SUPPORT_TYPE_LABEL') . ': ' . $typeLabel,
+            Text::_('PLG_SYSTEM_SGCACHE_SUPPORT_REPLYTO_LABEL') . ': ' . $name . ' <' . $replyTo . '>',
+            '',
+            $message,
+            '',
+            '-- ',
+            Text::_('PLG_SYSTEM_SGCACHE_SUPPORT_DETAILS_HEADING'),
+        ];
+
+        foreach (SupportHelper::getDetails($params) as $label => $value) {
+            $lines[] = $label . ': ' . $value;
+        }
+
+        if ($attach) {
+            $lines[] = '';
+            $lines[] = Text::_('PLG_SYSTEM_SGCACHE_SUPPORT_ATTACH_HEADING');
+            $recent  = $this->recentProblems();
+            $lines   = array_merge($lines, $recent === [] ? [Text::_('PLG_SYSTEM_SGCACHE_SUPPORT_ATTACH_NONE')] : $recent);
+        }
+
+        $body = implode("\n", $lines);
+        $copy = 'To: ' . $to . "\n" . 'Subject: ' . $mailSubject . "\n\n" . $body;
+
+        try {
+            $mailer = Factory::getContainer()->get(MailerFactoryInterface::class)->createMailer();
+            $mailer->isHtml(false);
+            $mailer->addRecipient($to);
+            $mailer->addReplyTo($replyTo, $name);
+            $mailer->setSubject($mailSubject);
+            $mailer->setBody($body);
+            $sent = $mailer->Send();
+        } catch (\Throwable $e) {
+            Logger::warning('support_mail_failed', ['error' => $e->getMessage()]);
+            $sent = false;
+        }
+
+        if ($sent !== true) {
+            return $fail(Text::sprintf('PLG_SYSTEM_SGCACHE_SUPPORT_ERR_SEND', $to), $copy);
+        }
+
+        $session->set('plg_system_sgcache.support_sent', time());
+        Logger::info('support_message_sent', ['type' => $type]);
+
+        return ['ok' => true, 'message' => Text::sprintf('PLG_SYSTEM_SGCACHE_SUPPORT_SENT', $to, $replyTo), 'copy' => ''];
+    }
+
+    /**
+     * The 10 newest warnings and errors from the log, one line each, for a
+     * support message (only when the user ticks the box; they see the list).
+     *
+     * @return string[]
+     */
+    private function recentProblems(): array
+    {
+        $out = [];
+
+        foreach (['warning', 'error'] as $level) {
+            foreach (Logger::readFiltered(['level' => $level], 10, 0)['entries'] as $e) {
+                $out[] = [(string) ($e['timestamp'] ?? ''), ($e['timestamp'] ?? '') . ' [' . strtoupper($level) . '] ' . ($e['event'] ?? '') . ' '
+                    . mb_substr((string) json_encode($e['data'] ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 0, 500)];
+            }
+        }
+
+        usort($out, static fn (array $a, array $b): int => $b[0] <=> $a[0]);
+
+        return array_map(static fn (array $r): string => $r[1], \array_slice($out, 0, 10));
+    }
+
+    /**
+     * One line of plain text: no control characters (so no header breaks),
+     * trimmed and cut to $max characters.
+     */
+    private function cleanLine(string $value, int $max): string
+    {
+        $value = preg_replace('/\p{C}+/u', ' ', $value) ?? '';
+
+        return mb_substr(trim(preg_replace('/\s+/u', ' ', $value) ?? ''), 0, $max);
     }
 
     /**
@@ -1840,6 +2088,10 @@ class SgCache extends CMSPlugin implements SubscriberInterface
                 . implode("\n", $report) . "\n\n"
                 . ($flushed ? Text::_('PLG_SYSTEM_SGCACHE_WATCHDOG_MAIL_PURGED') : Text::_('PLG_SYSTEM_SGCACHE_WATCHDOG_MAIL_PURGE_FAILED')) . "\n"
                 . ($still === [] ? Text::_('PLG_SYSTEM_SGCACHE_WATCHDOG_MAIL_FIXED') : Text::sprintf('PLG_SYSTEM_SGCACHE_WATCHDOG_MAIL_STILL', implode(', ', $still)));
+
+            if (!$flushed || $still !== []) {
+                $body .= "\n\n" . SupportHelper::getContactSentence();
+            }
 
             $mailer = Factory::getMailer();
             $mailer->addRecipient($to);

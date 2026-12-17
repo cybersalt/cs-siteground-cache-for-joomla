@@ -10,58 +10,42 @@ namespace Cybersalt\Plugin\System\SgCache\Field;
 
 \defined('_JEXEC') or die;
 
+use Cybersalt\Plugin\System\SgCache\AdminAssets;
 use Joomla\CMS\Form\FormField;
 use Joomla\CMS\Language\Text;
-use Joomla\CMS\Session\Session;
-use Joomla\CMS\Uri\Uri;
 
+/**
+ * "Purge All Cache" on the Advanced tab. The purge runs behind the lock-out
+ * modal in media/plg_system_sgcache/js/admin.js; the result shows next to
+ * the button (errors also in the modal).
+ */
 class PurgebuttonField extends FormField
 {
     protected $type = 'Purgebutton';
 
     protected function getInput(): string
     {
-        $token   = Session::getFormToken();
-        $ajaxUrl = Uri::base() . 'index.php?option=com_ajax&plugin=sgcache&group=system&format=raw&action=purge&' . $token . '=1';
-        $label   = Text::_('PLG_SYSTEM_SGCACHE_PURGE_ALL_CACHE');
+        $label = htmlspecialchars(Text::_('PLG_SYSTEM_SGCACHE_PURGE_ALL_CACHE'), ENT_QUOTES, 'UTF-8');
 
-        // All values flowing into JS string context use json_encode() to defend against
-        // any character that could break out of a single-quoted JS literal — even though
-        // Uri::base() and language strings are author-controlled, this matches the v2.1.0
-        // hardening pattern in tmpl/viewer.php.
-        $ajaxUrlJs = json_encode($ajaxUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES);
-        $labelJs   = json_encode($label,   JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
-
-        $labelHtml = $this->escape($label);
-
-        return <<<HTML
-        <button type="button" class="btn btn-danger" id="sgcache-purge-btn" onclick="sgcachePurge()">
-            {$labelHtml}
-        </button>
-        <span id="sgcache-purge-result" style="margin-left: 10px;"></span>
+        return AdminAssets::useInForm() . <<<HTML
+        <button type="button" class="btn btn-danger" id="sgcache-purge-btn">{$label}</button>
+        <span id="sgcache-purge-result" class="ms-2" role="status" aria-live="polite"></span>
         <script>
-        function sgcachePurge() {
+        (function () {
             var btn = document.getElementById('sgcache-purge-btn');
             var result = document.getElementById('sgcache-purge-result');
-            btn.disabled = true;
-            btn.textContent = '...';
-            result.textContent = '';
-
-            fetch({$ajaxUrlJs})
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    result.textContent = data.message || 'Done';
-                    result.style.color = data.success ? 'green' : 'red';
-                })
-                .catch(function(e) {
-                    result.textContent = 'Error: ' + e.message;
-                    result.style.color = 'red';
-                })
-                .finally(function() {
-                    btn.disabled = false;
-                    btn.textContent = {$labelJs};
+            if (!btn || btn.dataset.ready) { return; }
+            btn.dataset.ready = '1';
+            btn.addEventListener('click', function () {
+                if (!window.SgCache) { return; }
+                result.textContent = '';
+                result.className = 'ms-2';
+                window.SgCache.purge('all').then(function (data) {
+                    result.textContent = data.message || '';
+                    result.className = 'ms-2 fw-semibold ' + (data.success ? 'text-success' : 'text-danger');
                 });
-        }
+            });
+        })();
         </script>
         HTML;
     }
@@ -69,10 +53,5 @@ class PurgebuttonField extends FormField
     protected function getLabel(): string
     {
         return '';
-    }
-
-    private function escape(string $text): string
-    {
-        return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
     }
 }

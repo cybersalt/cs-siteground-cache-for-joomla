@@ -11,6 +11,7 @@ namespace Cybersalt\Plugin\System\SgCache;
 \defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
 
 class Logger
 {
@@ -237,6 +238,25 @@ class Logger
         string $level = '',
         string $event = ''
     ): array {
+        return self::readFiltered(['request_id' => $requestId, 'level' => $level, 'event' => $event], $limit, $offset);
+    }
+
+    /**
+     * Time-range filter values (the log viewer's "When" list) in seconds.
+     */
+    public const RANGES = ['1h' => 3600, '24h' => 86400, '7d' => 604800, '30d' => 2592000];
+
+    /**
+     * Read log entries, newest first, with the log viewer's filters.
+     *
+     * @param array $filters request_id (part of), level, event, range (a key of
+     *                       RANGES), search (text in the event or data, any
+     *                       case), purges (true: purge and flush events only)
+     *
+     * @return array{entries: array, total: int, offset: int, limit: int}
+     */
+    public static function readFiltered(array $filters, int $limit = 50, int $offset = 0): array
+    {
         if (!is_file(self::$logFile)) {
             return ['entries' => [], 'total' => 0, 'offset' => 0, 'limit' => $limit];
         }
@@ -245,6 +265,16 @@ class Logger
         if (empty($raw)) {
             return ['entries' => [], 'total' => 0, 'offset' => 0, 'limit' => $limit];
         }
+
+        $requestId = (string) ($filters['request_id'] ?? '');
+        $level     = (string) ($filters['level'] ?? '');
+        $event     = (string) ($filters['event'] ?? '');
+        $search    = mb_strtolower((string) ($filters['search'] ?? ''));
+        $purges    = !empty($filters['purges']);
+        $range     = (string) ($filters['range'] ?? '');
+        // Entries are stamped with date() (the server's PHP time zone), so the
+        // cut-off is made the same way.
+        $since     = isset(self::RANGES[$range]) ? date('Y-m-d H:i:s', time() - self::RANGES[$range]) : '';
 
         $lines = array_filter(explode("\n", $raw));
         $entries = [];
@@ -255,15 +285,26 @@ class Logger
                 continue;
             }
 
-            // Apply filters
-            if ($requestId && !str_contains($decoded['request_id'] ?? '', $requestId)) {
+            if ($requestId !== '' && !str_contains((string) ($decoded['request_id'] ?? ''), $requestId)) {
                 continue;
             }
-            if ($level && ($decoded['level'] ?? '') !== $level) {
+            if ($level !== '' && ($decoded['level'] ?? '') !== $level) {
                 continue;
             }
-            if ($event && ($decoded['event'] ?? '') !== $event) {
+            if ($event !== '' && ($decoded['event'] ?? '') !== $event) {
                 continue;
+            }
+            if ($purges && !self::isPurgeEvent((string) ($decoded['event'] ?? ''))) {
+                continue;
+            }
+            if ($since !== '' && (string) ($decoded['timestamp'] ?? '') < $since) {
+                continue;
+            }
+            if ($search !== '') {
+                $haystack = mb_strtolower(($decoded['event'] ?? '') . ' ' . json_encode($decoded['data'] ?? [], self::JSON_FLAGS));
+                if (!str_contains($haystack, $search)) {
+                    continue;
+                }
             }
 
             $entries[] = $decoded;
@@ -293,6 +334,7 @@ class Logger
             'warnings'      => 0,
             'errors'        => 0,
             'purge_count'   => 0,
+            'last_24h'      => 0,
         ];
 
         if (!is_file(self::$logFile)) {
@@ -310,6 +352,7 @@ class Logger
 
         $lines = array_filter(explode("\n", $raw));
         $requestIds = [];
+        $dayAgo = date('Y-m-d H:i:s', time() - self::RANGES['24h']);
 
         foreach ($lines as $line) {
             $decoded = json_decode($line, true);
@@ -334,14 +377,24 @@ class Logger
                 $stats['errors']++;
             }
 
-            if (str_contains($evt, 'purge') || str_contains($evt, 'flush')) {
+            if (self::isPurgeEvent($evt)) {
                 $stats['purge_count']++;
+            }
+
+            if ((string) ($decoded['timestamp'] ?? '') >= $dayAgo) {
+                $stats['last_24h']++;
             }
         }
 
         $stats['request_count'] = \count($requestIds);
 
         return $stats;
+    }
+
+    /** Whether an event name is a purge or flush (the Purges card). */
+    public static function isPurgeEvent(string $event): bool
+    {
+        return str_contains($event, 'purge') || str_contains($event, 'flush');
     }
 
     /**
@@ -399,12 +452,12 @@ class Logger
                 $result['dir_exists'] = true;
                 $result['dir_writable'] = is_writable($logDir);
             } else {
-                $result['errors'][] = 'Cannot create log directory: ' . $logDir;
+                $result['errors'][] = Text::sprintf('PLG_SYSTEM_SGCACHE_LOG_TEST_ERR_MKDIR', $logDir);
             }
         }
 
         if (!$result['dir_writable']) {
-            $result['errors'][] = 'Log directory is not writable: ' . $logDir;
+            $result['errors'][] = Text::sprintf('PLG_SYSTEM_SGCACHE_LOG_TEST_ERR_DIR', $logDir);
         }
 
         // Write test entry
@@ -424,7 +477,7 @@ class Logger
                 $result['write_test'] = true;
                 $result['bytes_written'] = $bytes;
             } else {
-                $result['errors'][] = 'Failed to write test entry';
+                $result['errors'][] = Text::_('PLG_SYSTEM_SGCACHE_LOG_TEST_ERR_WRITE');
             }
         }
 
