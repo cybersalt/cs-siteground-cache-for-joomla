@@ -1,11 +1,15 @@
 # Builds the installable zip: plg_system_sgcache_v<version>_<yyyyMMdd>_<HHmm>.zip
-# and a clean-named copy plg_system_sgcache_v<version>.zip for release.
+# With -Release it also writes the clean-named copy plg_system_sgcache_v<version>.zip
+# (a test build never replaces a released zip of the same version).
 #
-#   powershell -ExecutionPolicy Bypass -File build.ps1
+#   powershell -ExecutionPolicy Bypass -File build.ps1            test build
+#   powershell -ExecutionPolicy Bypass -File build.ps1 -Release   release build
 #
 # Stages only what ships (no tests/, no .git), refuses to build without both
 # changelogs, writes integrity.json into the staged copy with Joomla-Brain's
 # New-IntegrityList.ps1, then zips with 7-Zip.
+
+param([switch]$Release)
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -50,19 +54,21 @@ try {
     $stamp = Get-Date -Format 'yyyyMMdd_HHmm'
     $zip   = Join-Path $root "plg_system_sgcache_v${version}_$stamp.zip"
     $clean = Join-Path $root "plg_system_sgcache_v$version.zip"
-    foreach ($z in $zip, $clean) { if (Test-Path $z) { Remove-Item $z -Force } }
+    if (Test-Path $zip) { Remove-Item $zip -Force }
+    if ($Release -and (Test-Path $clean)) { Remove-Item $clean -Force }
 
     Push-Location $stage
     & $sevenZip a -tzip -mx=9 $zip * | Out-Null
     Pop-Location
     if ($LASTEXITCODE -ne 0) { throw "7-Zip failed ($LASTEXITCODE)." }
 
-    Copy-Item $zip $clean
-    $hash = (Get-FileHash $clean -Algorithm SHA256).Hash.ToLower()
-    $size = (Get-Item $clean).Length
+    $out = $zip
+    if ($Release) { Copy-Item $zip $clean; $out = $clean }
+    $hash = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
+    $size = (Get-Item $out).Length
     Write-Host "Built $zip"
-    Write-Host "Clean copy $clean ($size bytes)"
-    Write-Host "sha256 $hash"
+    if ($Release) { Write-Host "Clean copy $clean" }
+    Write-Host "$size bytes, sha256 $hash"
 }
 finally {
     Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue

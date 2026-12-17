@@ -1,5 +1,12 @@
 # Changelog
 
+## 🚧 Unreleased
+
+### 📦 Build
+- **CI on every push**: GitHub Actions checks PHP syntax on PHP 8.1, 8.3 and 8.4, the manifest, XML and every language file (Joomla-Brain's `tests/check.php`), JavaScript syntax, and runs the plugin's caching harness (`tests/run-harness.sh`).
+- **Joomla-Brain as a submodule** (`.joomla-brain`), so the build's file-check tool and the CI template come from one place.
+- **`build.ps1` no longer overwrites a released zip**: a test build writes only the dated zip; `-Release` also writes `plg_system_sgcache_v<version>.zip`.
+
 ## 🚀 Version 2.3.1 (December 2026)
 
 ### 🐛 Bug Fixes

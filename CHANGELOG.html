@@ -2,6 +2,17 @@
     <h1>Changelog - SiteGround Cache Plugin for Joomla</h1>
 
     <div class="version">
+        <h2>🚧 Unreleased</h2>
+
+        <h3>📦 Build</h3>
+        <ul>
+            <li><strong>CI on every push</strong>: GitHub Actions checks PHP syntax on PHP 8.1, 8.3 and 8.4, the manifest, XML and every language file (Joomla-Brain's <code>tests/check.php</code>), JavaScript syntax, and runs the plugin's caching harness (<code>tests/run-harness.sh</code>).</li>
+            <li><strong>Joomla-Brain as a submodule</strong> (<code>.joomla-brain</code>), so the build's file-check tool and the CI template come from one place.</li>
+            <li><strong><code>build.ps1</code> no longer overwrites a released zip</strong>: a test build writes only the dated zip; <code>-Release</code> also writes <code>plg_system_sgcache_v&lt;version&gt;.zip</code>.</li>
+        </ul>
+    </div>
+
+    <div class="version">
         <h2>🚀 Version 2.3.1 <span class="version-badge">December 2026</span></h2>
 
         <h3>🐛 Bug Fixes</h3>
