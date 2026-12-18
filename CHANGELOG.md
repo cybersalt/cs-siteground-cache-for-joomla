@@ -1,6 +1,6 @@
 # Changelog
 
-## 🚧 Unreleased
+## 🚀 Version 2.4.0 (December 2026)
 
 ### 🔒 Security
 - **Security hardening of the admin actions**: purging, clearing the log and sending a support message now only work from the plugin's own buttons, and the log exports and every answer the plugin sends to its admin screens are sent so a browser never treats them as a page.

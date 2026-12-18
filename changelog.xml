@@ -19,6 +19,33 @@
         <element>sgcache</element>
         <type>plugin</type>
         <folder>system</folder>
+        <version>2.4.0</version>
+        <security>
+            <item>Security hardening of the admin actions: purging, clearing the log and sending a support message now only work from the plugin's own buttons, and the log exports and every answer the plugin sends to its admin screens are sent so a browser never treats them as a page.</item>
+        </security>
+        <addition>
+            <item>Support tab: set the support email, page and name used in the plugin's messages, and send a message to support from the plugin itself, with your site details listed on the tab.</item>
+            <item>Log viewer: the stat cards are filters, there is a free-text search and a time filter, Download CSV and Dump export what is shown, and Clear All asks in a dialog.</item>
+            <item>Norwegian Bokmål (nb-NO) and Nynorsk (nn-NO) added, so the plugin ships in all 17 Cybersalt languages, and every new string is translated.</item>
+        </addition>
+        <change>
+            <item>Purging locks the screen while it runs, with a dialog that closes by itself when SiteGround confirms or shows the error and who to contact.</item>
+            <item>Dark mode: the full-page log viewer, the status panel and the debug panel follow Joomla's light or dark admin theme.</item>
+            <item>Every word is translatable: the log viewers, status tiles, debug panel and messages that were still in English now use language strings.</item>
+            <item>Yes/No switches are green and red buttons, like the rest of Joomla's settings.</item>
+            <item>Error messages say who to contact, and the install screen links to the support page instead of GitHub.</item>
+            <item>Joomla's Changelog button reads the release notes from the Cybersalt update server.</item>
+        </change>
+        <fix>
+            <item>The header button's path menu didn't open on edit screens such as this plugin's own settings. It now opens everywhere.</item>
+            <item>The dropdown's divider showed as a white band in the dark admin theme.</item>
+        </fix>
+    </changelog>
+
+    <changelog>
+        <element>sgcache</element>
+        <type>plugin</type>
+        <folder>system</folder>
         <version>2.3.1</version>
         <fix>
             <item>A host's malware scanner could flag src/SiteToolsClient.php as suspicious (a false positive). The code that talks to SiteGround's cache socket was rewritten so it no longer hides PHP errors: a failed connection or an unreadable reply is now written to the plugin's log. Purging works as before (issue #4).</item>
